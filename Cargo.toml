@@ -1,0 +1,55 @@
+[package]
+name = "tome-pdf"
+version = "0.1.0"
+edition = "2021"
+description = "Ultra-lightweight offline Rust PDF viewer and converter suite"
+license = "MIT"
+repository = "https://github.com/jaivalk/tome-pdf"
+readme = "README.md"
+keywords = ["pdf", "viewer", "converter", "windows", "direct2d"]
+categories = ["gui", "multimedia::images"]
+
+[dependencies]
+windows = { version = "0.58", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Direct2D",
+    "Win32_Graphics_Direct2D_Common",
+    "Win32_Graphics_DirectWrite",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common",
+    "Win32_Graphics_Gdi",
+    "Win32_Graphics_Imaging",
+    "Win32_Security",
+    "Win32_Storage_Xps",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Registry",
+    "Win32_System_WinRT",
+    "Win32_UI_Controls",
+    "Win32_UI_Controls_Dialogs",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
+    "Win32_UI_WindowsAndMessaging",
+    "Data_Pdf",
+    "Storage",
+    "Storage_Streams",
+    "Foundation",
+    "Foundation_Numerics",
+    "UI",
+] }
+windows-core = "0.58"
+lopdf = { version = "0.34", default-features = false, features = ["nom_parser"] }
+flate2 = "1.0"
+
+[build-dependencies]
+winresource = "0.1"
+
+[profile.release]
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
