@@ -27,7 +27,8 @@
 - **Password-Protected PDFs**: Prompts securely when opening encrypted documents.
 - **Native Windows Print Dialog**: Print full documents or specific page ranges at up to 300 DPI (`Ctrl+P`).
 - **Drag & Drop + CLI Support**: Drop any `.pdf` onto the window or pass a file path as a command-line argument.
-- **Portable Default PDF Association**: One-click per-user `.pdf` association under `HKCU\Software\Classes`—no administrator privileges or installer required.
+- **Compact Quick-Preview Mode (`--preview`)**: Launch `tome-pdf.exe --preview <file.pdf>` to open a centered `640×780` quick-preview window (`Enter` expands to full reader, `Esc` closes).
+- **Portable Default PDF Association**: One-click per-user `.pdf` association under `HKCU\Software\Classes`—no administrator privileges or installer required. Also registers a **Quick Preview with TomePDF** Explorer context menu verb.
 
 ### Offline Converter & PDF Toolkit (`Ctrl+K`)
 Open the built-in **Tools Hub** anytime with `Ctrl+K`:

@@ -107,6 +107,26 @@ pub fn register_pdf_association() -> Result<(), String> {
     unsafe { let _ = RegCloseKey(hk_cmd); }
     r3?;
 
+    let hk_prev = create_key(&format!(r"Software\Classes\{PROG_ID}\shell\preview"))?;
+    let _ = set_reg_sz(hk_prev, None, "Quick Preview with TomePDF");
+    let _ = set_reg_sz(hk_prev, Some("Icon"), &format!("\"{exe_str}\",0"));
+    unsafe { let _ = RegCloseKey(hk_prev); }
+
+    let hk_prev_cmd = create_key(&format!(r"Software\Classes\{PROG_ID}\shell\preview\command"))?;
+    let r3b = set_reg_sz(hk_prev_cmd, None, &format!("\"{exe_str}\" --preview \"%1\""));
+    unsafe { let _ = RegCloseKey(hk_prev_cmd); }
+    r3b?;
+
+    let hk_sys_prev = create_key(r"Software\Classes\SystemFileAssociations\.pdf\shell\TomePDF.Preview")?;
+    let _ = set_reg_sz(hk_sys_prev, None, "Quick Preview with TomePDF");
+    let _ = set_reg_sz(hk_sys_prev, Some("Icon"), &format!("\"{exe_str}\",0"));
+    unsafe { let _ = RegCloseKey(hk_sys_prev); }
+
+    let hk_sys_prev_cmd = create_key(r"Software\Classes\SystemFileAssociations\.pdf\shell\TomePDF.Preview\command")?;
+    let r3c = set_reg_sz(hk_sys_prev_cmd, None, &format!("\"{exe_str}\" --preview \"%1\""));
+    unsafe { let _ = RegCloseKey(hk_sys_prev_cmd); }
+    r3c?;
+
     let hk_ext = create_key(r"Software\Classes\.pdf")?;
     let r4 = set_reg_sz(hk_ext, None, PROG_ID);
     unsafe { let _ = RegCloseKey(hk_ext); }
@@ -153,6 +173,10 @@ pub fn unregister_pdf_association() -> Result<(), String> {
             let _ = RegCloseKey(hk_ow);
         }
         let _ = RegDeleteTreeW(HKEY_CURRENT_USER, w!(r"Software\Classes\TomePDF.Document"));
+        let _ = RegDeleteTreeW(
+            HKEY_CURRENT_USER,
+            w!(r"Software\Classes\SystemFileAssociations\.pdf\shell\TomePDF.Preview"),
+        );
         SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, None, None);
     }
     Ok(())

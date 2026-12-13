@@ -39,15 +39,15 @@ use windows::Win32::UI::Shell::{
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DispatchMessageW, GetClientRect, GetMessageW,
-    GetWindowLongPtrW, GetWindowPlacement, LoadCursorW, LoadIconW, MessageBoxW, PostQuitMessage,
-    RegisterClassExW, SendMessageW, SetCursor, SetWindowLongPtrW, SetWindowPlacement, SetWindowPos,
-    SetWindowTextW, ShowWindow, TranslateMessage, CREATESTRUCTW, CW_USEDEFAULT, GWLP_USERDATA,
-    GWL_STYLE, HWND_TOP, ICON_BIG, ICON_SMALL, IDC_ARROW, IDC_HAND, IDC_SIZEALL, MB_ICONERROR,
-    MB_OK, MSG, SWP_FRAMECHANGED, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER,
-    SW_SHOWMAXIMIZED, WINDOWPLACEMENT, WM_CHAR, WM_CREATE, WM_DESTROY, WM_DROPFILES,
-    WM_ERASEBKGND, WM_KEYDOWN, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL,
-    WM_PAINT, WM_SETCURSOR, WM_SETICON, WM_SIZE, WNDCLASSEXW, WS_EX_ACCEPTFILES,
-    WS_OVERLAPPEDWINDOW, WS_POPUP, WS_VISIBLE,
+    GetSystemMetrics, GetWindowLongPtrW, GetWindowPlacement, LoadCursorW, LoadIconW, MessageBoxW,
+    PostQuitMessage, RegisterClassExW, SendMessageW, SetCursor, SetWindowLongPtrW,
+    SetWindowPlacement, SetWindowPos, SetWindowTextW, ShowWindow, TranslateMessage, CREATESTRUCTW,
+    CW_USEDEFAULT, GWLP_USERDATA, GWL_STYLE, HWND_TOP, ICON_BIG, ICON_SMALL, IDC_ARROW, IDC_HAND,
+    IDC_SIZEALL, MB_ICONERROR, MB_OK, MSG, SM_CXSCREEN, SM_CYSCREEN, SWP_FRAMECHANGED,
+    SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER, SW_SHOWMAXIMIZED, SW_SHOWNORMAL,
+    WINDOWPLACEMENT, WM_CHAR, WM_CREATE, WM_DESTROY, WM_DROPFILES, WM_ERASEBKGND, WM_KEYDOWN,
+    WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_PAINT, WM_SETCURSOR, WM_SETICON,
+    WM_SIZE, WNDCLASSEXW, WS_EX_ACCEPTFILES, WS_OVERLAPPEDWINDOW, WS_POPUP, WS_VISIBLE,
 };
 
 use crate::assoc;
@@ -137,6 +137,7 @@ struct AppState {
     sidebar_scroll: f32,
     tools_open: bool,
     fullscreen: bool,
+    preview_mode: bool,
     saved_placement: WINDOWPLACEMENT,
     saved_style: isize,
 
@@ -182,7 +183,7 @@ pub fn show_error_box(title: &str, msg: &str) {
     }
 }
 
-pub fn run_app(initial_file: Option<PathBuf>) -> Result<(), String> {
+pub fn run_app(initial_file: Option<PathBuf>, preview_mode: bool) -> Result<(), String> {
     unsafe {
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
     }
@@ -245,6 +246,7 @@ pub fn run_app(initial_file: Option<PathBuf>) -> Result<(), String> {
             sidebar_scroll: 0.0,
             tools_open: false,
             fullscreen: false,
+            preview_mode,
             saved_placement: WINDOWPLACEMENT::default(),
             saved_style: 0,
             fit_width: true,
@@ -268,21 +270,31 @@ pub fn run_app(initial_file: Option<PathBuf>) -> Result<(), String> {
             hover_tool: None,
             dragging: false,
             drag_last: (0, 0),
-            client_w: 1160.0,
-            client_h: 780.0,
+            client_w: if preview_mode { 640.0 } else { 1160.0 },
+            client_h: if preview_mode { 780.0 } else { 780.0 },
         });
+
+        let (win_x, win_y, win_w, win_h) = if preview_mode {
+            let sw = unsafe { GetSystemMetrics(SM_CXSCREEN) }.max(800);
+            let sh = unsafe { GetSystemMetrics(SM_CYSCREEN) }.max(600);
+            let w = 640.min(sw - 40);
+            let h = 780.min(sh - 60);
+            ((sw - w) / 2, (sh - h) / 2, w, h)
+        } else {
+            (CW_USEDEFAULT, CW_USEDEFAULT, 1160, 780)
+        };
 
         let state_ptr: *mut AppState = &mut *state;
         let hwnd = unsafe {
             CreateWindowExW(
                 WS_EX_ACCEPTFILES,
                 class_name,
-                w!("TomePDF"),
+                if preview_mode { w!("TomePDF Preview") } else { w!("TomePDF") },
                 WS_OVERLAPPEDWINDOW | WS_VISIBLE,
-                CW_USEDEFAULT,
-                CW_USEDEFAULT,
-                1160,
-                780,
+                win_x,
+                win_y,
+                win_w,
+                win_h,
                 None,
                 None,
                 hinstance,
@@ -299,7 +311,7 @@ pub fn run_app(initial_file: Option<PathBuf>) -> Result<(), String> {
                 SendMessageW(hwnd, WM_SETICON, WPARAM(ICON_BIG as usize), LPARAM(icon.0 as isize));
                 SendMessageW(hwnd, WM_SETICON, WPARAM(ICON_SMALL as usize), LPARAM(icon.0 as isize));
             }
-            let _ = ShowWindow(hwnd, SW_SHOWMAXIMIZED);
+            let _ = ShowWindow(hwnd, if preview_mode { SW_SHOWNORMAL } else { SW_SHOWMAXIMIZED });
         }
 
         if let Some(path) = initial_file {
@@ -2260,12 +2272,23 @@ unsafe extern "system" fn wnd_proc(
                         state.jump_to_page(last);
                     }
                 }
+                0x0D if state.preview_mode => {
+                    state.preview_mode = false;
+                    unsafe {
+                        let _ = ShowWindow(hwnd, SW_SHOWMAXIMIZED);
+                    }
+                    state.invalidate();
+                }
                 0x1B => {
                     if state.tools_open {
                         state.tools_open = false;
                         state.invalidate();
                     } else if state.fullscreen {
                         state.toggle_fullscreen();
+                    } else if state.preview_mode {
+                        unsafe {
+                            PostQuitMessage(0);
+                        }
                     }
                 }
                 _ => {}
